@@ -1,0 +1,67 @@
+import socket
+import pickle
+import sys
+
+def server_program():
+    # Get the hostname
+    host = socket.gethostname()
+    # Reserve a port for your service. Use a port number above 1024
+    port = 7800
+
+    # Create a socket object using IPv4 and TCP
+    server_socket = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    # Optional: set socket options to reuse the address, allowing the script to be rerun quickly
+    server_socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+
+    # Bind the socket to the host and port
+    try:
+        server_socket.bind((host, port))
+    except socket.error as err:
+        print(f"Bind failed: {err}")
+        sys.exit()
+
+    # Configure how many clients the server can listen to simultaneously
+    server_socket.listen(2)
+    print(f"Server listening on {host}:{port}")
+
+    # Accept a new connection
+    conn, address = server_socket.accept()
+    print(f"Connection from: {address}")
+
+    try:
+        # Receive data
+        data_chunks = []
+        while True:
+            data = conn.recv(4096)
+            if not data:
+                break
+            data_chunks.append(data)
+        
+        # Combine the chunks and deserialize the data
+        # Note: Never unpickle data from untrusted sources due to security risks
+        received_data = pickle.loads(b"".join(data_chunks))
+        print(f"Received data from client: {received_data}, type: {type(received_data)}")
+
+        # Process the data (example: add a server status message)
+        if isinstance(received_data, dict):
+            received_data['server_status'] = 'Data processed successfully'
+            print("Processing data...")
+
+        # Serialize and send the response back to the client
+        response_data = pickle.dumps(received_data)
+        conn.sendall(response_data)
+        print("Sent response to client.")
+
+    except pickle.UnpicklingError:
+        print("Error unpickling data. Buffer size might be too small or data corrupted.")
+    except Exception as e:
+        print(f"An error occurred: {e}")
+    finally:
+        # Close the connection
+        conn.close()
+        server_socket.close()
+        print("Connection closed.")
+
+if __name__ == '__main__':
+    server_program()
+
